@@ -8,13 +8,14 @@
 // No clock, no randomness, no environment reads.
 import { runBot, type OrderInput } from './vendor/makefun-bot.ts';
 const SOL=1_000_000_000;
+const FEE_KEEP=0.9875; // liquidation value kept after curve fees
 interface Tick{slot:number;signed:number;user:string;buy:boolean;price:number}
 interface Coin{peak:number;peakSlot:number;ticks:Tick[];lastBuy:boolean;trades:number}
 interface Held{kind:'main'|'probe';since:number;peakRatio:number}
 const coins=new Map<string,Coin>(),held=new Map<string,Held>(),ever=new Set<string>();
 let firstSlot=-1,lastProbe=-1_000_000,mainEntries=0;
 const pxOf=(vq:bigint,vt:bigint)=>vt===0n?0:Number(vq)/Number(vt);
-function liq(vq:bigint,vt:bigint,tok:bigint,fee:bigint){if(!tok||!vt)return 0;return (Number(vq)*Number(tok)/(Number(vt)+Number(tok))*0.9875-Number(fee))/SOL;}
+function liq(vq:bigint,vt:bigint,tok:bigint,fee:bigint){if(!tok||!vt)return 0;return (Number(vq)*Number(tok)/(Number(vt)+Number(tok))*FEE_KEEP-Number(fee))/SOL;}
 function stats(c:Coin,slot:number,span:number,ago=0){let net=0,buyVol=0,vol=0,low=Infinity,vw=0,vwVol=0;const buyers=new Set<string>();
  for(const t of c.ticks){const age=slot-t.slot;if(age>span||age<=ago)continue;net+=t.signed;vol+=Math.abs(t.signed);if(t.buy){buyers.add(t.user);buyVol+=t.signed;}if(t.price<low)low=t.price;vw+=t.price*Math.abs(t.signed);vwVol+=Math.abs(t.signed);}
  return{net,buyers:buyers.size,low,buyShare:vol?buyVol/vol:0,vwap:vwVol?vw/vwVol:0};}
